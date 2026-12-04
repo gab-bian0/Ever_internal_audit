@@ -71,9 +71,18 @@ header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,#16202
 .sec-stat{font-family:'IBM Plex Mono';font-size:11px;color:var(--muted);flex:none;text-align:right;line-height:1.3}
 .sec-stat b{color:var(--si-line)}
 .chev{flex:none;width:22px;height:22px;transition:transform .25s;color:var(--muted)}
-.sec.open .chev{transform:rotate(180deg)}
+.sec.open>.sec-head .chev{transform:rotate(180deg)}
 .sec-body{display:none;padding:6px 12px 14px}
 .sec.open .sec-body{display:block;animation:slidein .25s ease}
+
+/* ── SOTTO-AREE (menu a tendina annidati) ── */
+.sub{margin:4px 0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#131d2b}
+.sub-head{display:flex;align-items:center;gap:10px;padding:12px 12px;cursor:pointer;user-select:none;
+  background:var(--panel2);border-left:3px solid var(--accent)}
+.sub-head .nm{flex:1;min-width:0;font-family:'Saira Condensed';font-weight:700;font-size:16px;letter-spacing:.3px;line-height:1.1}
+.sub.open>.sub-head .chev{transform:rotate(180deg)}
+.sub-body{display:none;padding:10px 10px 2px}
+.sub.open>.sub-body{display:block;animation:slidein .25s ease}
 @keyframes slidein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 
 .resp{display:flex;flex-direction:column;gap:5px;margin:8px 2px 14px}
@@ -166,10 +175,10 @@ header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,#16202
 /* ── BOTTOM BAR ── */
 .bottombar{position:fixed;left:0;right:0;bottom:0;z-index:60;
   background:linear-gradient(180deg,#16202e 0%,#0f1722 100%);border-top:1px solid var(--line);
-  padding:11px 14px calc(11px + var(--sat-bot));display:flex;gap:10px}
+  padding:11px 14px calc(11px + var(--sat-bot));display:flex;gap:8px}
 .bottombar button{flex:1;font-family:'Saira Condensed';font-weight:700;font-size:16px;letter-spacing:.5px;
   border:none;border-radius:12px;padding:15px 0;cursor:pointer;display:flex;align-items:center;
-  justify-content:center;gap:8px;transition:transform .12s,filter .12s}
+  justify-content:center;gap:6px;white-space:nowrap;transition:transform .12s,filter .12s}
 .bottombar button:active{transform:scale(.97)}
 .btn-stat{background:var(--panel2);color:var(--ink);border:1px solid var(--line)!important;flex:.7}
 .btn-xls{background:linear-gradient(135deg,var(--si),#27b566);color:#fff;box-shadow:0 4px 16px rgba(31,157,85,.3)}
@@ -351,64 +360,185 @@ header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,#16202
 
 <script>
 /* ════════ DATA MODEL ════════ */
-const MAG_Q = [
-  [1,"Viene rispettato e mantenuto ordine e pulizia per evitare possibili inquinamenti?"],
-  [2,"Le materie prime presentano il cartellino identificativo QRcode?"],
-  [3,"Viene rispettata la gestione FIFO dei materiali?"],
-  [4,"Le rimanenze dei prodotti parzialmente dosati conservano la loro identificazione QR code?"],
-];
-const PROD_Q = [
-  [18,"Vengono controllate le pesate per mezzo della pistola ottica, del nastro pesatore e registrate al by?"],
-  [19,"Gli ingredienti predosati presenti in plancia sono preparati in modo adeguato in contenitori puliti al by?"],
-  [20,"Piatto mescolatore, spalle e blender dei mescolatori aperti sono puliti ed esenti da residui di gomma che possano inquinare la mescola in produzione?"],
-  [21,"Al mescolatore aperto (specificare quale/i) vengono rispettate le specifiche di lavorazione presenti nel programma di produzione giornaliero?"],
-  [22,"Batch off – fine linea; sono rispettate le specifiche di imballo previste dal programma di produzione?"],
-  [23,"Ordine e pulizia vengono rispettati?"],
-];
+// Ogni area ha domande proprie (q) e, dove serve, sotto-aree (subs) con domande e valutazione a parte.
+// Numerazione: 1,2,3… per le domande dell'area; M / P / S / B + numero per le sotto-aree di produzione.
+const num = (arr, p='') => arr.map((t,i)=>[p+(i+1), t]);
+const T = {
+  ORD:"Viene mantenuto l’ordine?",
+  PUL:"Viene mantenuto uno stato coerente di pulizia?",
+  QR:"Le materie prime presentano il cartellino identificativo QR Code?",
+  RIM:"Le rimanenze dei prodotti parzialmente dosati sono identificate come tali e presentano il cartellino identificativo QR Code?",
+  CAD:"I materiali stoccati sono posizionati in modo tale da evitare rischi di cadute?",
+  PIST:"Gli operatori effettuano la sparata del cartellino identificativo delle materie prime con la Pistola QR Code?",
+  ETIC:"Gli operatori si assicurano che le etichette vengano mantenute integre sui bancali?",
+  MX1:"Le materie prime caricate in plancia presentano il cartellino identificativo QR Code?",
+  MX2:"Vengono controllate le pesate per mezzo della pistola ottica, del nastro pesatore e registrate al by?",
+  MX3:"Gli ingredienti predosati presenti in plancia sono preparati in modo adeguato in contenitori puliti al by?",
+  MA1:"Piatto mescolatore, spalle e blender dei mescolatori aperti sono puliti ed esenti da residui di gomma che possano inquinare la mescola in produzione?",
+  MA2:"Vengono rispettate le specifiche di lavorazione presenti nel programma di produzione giornaliero?",
+  BO1:"Sono rispettate le specifiche di imballo previste dal programma di produzione?",
+  BO2:"Vengono utilizzati i monitor per il supporto alla produzione?",
+  STR:"Le strumentazioni non in utilizzo vengono spente o messe in stand by?",
+  DPI:"Durante le analisi vengono impiegati i DPI e i sistemi di sicurezza necessari?",
+};
+function prodSubs(monitor){
+  return [
+    {id:"mix",   name:"Mixer",                      q:num([T.MX1,T.MX2,T.MX3],'M')},
+    {id:"mesc1", name:"Primo Mescolatore Aperto",   q:num([T.MA1,T.MA2],'P')},
+    {id:"mesc2", name:"Secondo Mescolatore Aperto", q:num([T.MA1,T.MA2],'S')},
+    {id:"batch", name:"Batch Off",                  q:num(monitor?[T.BO1,T.BO2]:[T.BO1],'B')}
+  ];
+}
 const EVER_SECTIONS = [
-  {id:"mag_trad", area:"MAGAZZINO", sub:"Tradizionale", q:MAG_Q},
-  {id:"mag_dayco",area:"MAGAZZINO", sub:"Dayco",        q:MAG_Q},
-  {id:"mag_vers", area:"MAGAZZINO", sub:"Versalis",     q:MAG_Q},
-  {id:"mag_sagom",area:"MAGAZZINO", sub:"Ex Sagom",     q:MAG_Q},
-  {id:"mag_est",  area:"MAGAZZINO ESTERNO", sub:"", q:[
-    [5,"Viene rispettato e mantenuto ordine e pulizia per evitare possibili inquinamenti?"],
-    [6,"Viene rispettata la gestione FIFO dei materiali?"]]},
-  {id:"camera",   area:"CAMERA CALDA", sub:"", q:[
-    [7,"Viene rispettato e mantenuto ordine e pulizia per evitare possibili inquinamenti?"]]},
-  {id:"dos_man",  area:"DOSATURA MANUALE", sub:"", q:[
-    [8,"Viene rispettato e mantenuto ordine e pulizia per evitare possibili inquinamenti?"],
-    [9,"Le materie prime stoccate presentano tutte il cartellino QRcode?"],
-    [10,"L'operatore presente effettuava la lettura con la pistola QRcode del cartellino identificativo?"]]},
-  {id:"cs1",      area:"DOSATURA AUTOMATICA", sub:"Color Service N. 1", q:[
-    [11,"Ordine e pulizia vengono rispettati?"],
-    [12,"In area color service 1 i bancali sono identificati con l'etichetta QR code?"]]},
-  {id:"cs234",    area:"DOSATURA AUTOMATICA", sub:"Color Service N. 2, 3 e 4", q:[
-    [13,"Ordine e pulizia vengono rispettati?"]]},
-  {id:"est_off",  area:"ESTERNO EX OFFICINA", sub:"", q:[
-    [14,"Ordine e pulizia vengono rispettati?"],
-    [15,"I materiali in transito sono opportunamente identificati?"]]},
-  {id:"dos_gomma",area:"DOSATURA GOMMA", sub:"", q:[
-    [16,"Ordine e pulizia vengono rispettati?"],
-    [17,"I cartellini QRcode sono presenti nei bancali predisposti per le pesate? Nel cartellino identificativo della pesata risulta stampato il lotto del polimero impiegato?"]]},
-  {id:"prod_gk250b",area:"PRODUZIONE", sub:"Linea GK250B", q:PROD_Q},
-  {id:"prod_gk135", area:"PRODUZIONE", sub:"Linea GK135",  q:PROD_Q},
-  {id:"prod_ngk3",  area:"PRODUZIONE", sub:"Linea NGK3",   q:PROD_Q},
-  {id:"prod_gk250n",area:"PRODUZIONE", sub:"Linea GK250N", q:PROD_Q},
-  {id:"lab_cq",   area:"LABORATORIO CQ", sub:"", q:[
-    [24,"Ordine e pulizia vengono rispettati?"],
-    [25,"Il piano di controllo previsto per le mescole in produzione viene rispettato?"],
-    [26,"In caso di mescola non conforme o in attesa di benestare viene identificata opportunamente con bollini rossi o blu?"],
-    [27,"In caso di mescola non conforme viene caricata sul programma di interscambio dedicato laboratorio/logistica/produzione/qualità?"]]},
-  {id:"lab_rs",   area:"LABORATORIO R&S", sub:"", q:[
-    [28,"Ordine e pulizia vengono rispettati?"],
-    [29,"Le strumentazioni non in uso sono spente/messe in stand-by?"]]},
-  {id:"sped",     area:"SPEDIZIONE MESCOLE", sub:"", q:[
-    [30,"Ordine e pulizia vengono rispettati?"],
-    [31,"I bancali contenenti le mescole in spedizione sono integri?"],
-    [32,"Sono presenti mescole pronte per la spedizione con data di produzione non antecedente di una settimana?"]]},
-  {id:"nc",       area:"MESCOLE NON CONFORMI", sub:"", q:[
-    [33,"I bancali di mescole non conformi sono isolati nell'area NC o nei drive inn dedicati?"],
-    [34,"Le mescole identificate come non conformi hanno il modulo identificativo per il trattamento della non conformità?"]]},
+  {id:"mag_trad", area:"MAGAZZINO", sub:"Tradizionale", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    "Le uscite di sicurezza sono mantenute accessibili?",
+    T.CAD,
+  ])},
+  {id:"mag_dayco", area:"MAGAZZINI", sub:"Dayco", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+  ])},
+  {id:"mag_vers", area:"MAGAZZINI", sub:"Versalis", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+    "Il magazzino di stoccaggio imballaggi è ordinato in modo che gli imballi non rischino di rovinarsi?",
+    "Le materie prime Versalis sono collocate all’interno dei magazzini al riparo dagli agenti atmosferici?",
+  ])},
+  {id:"mag_sagom1", area:"MAGAZZINO", sub:"Ex Sagom 1", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+    "Le aree Slow Moving sono ordinate e le materie prime catalogate?",
+    "Sono presenti difetti strutturali che permettono l’ingresso di agenti atmosferici sui materiali stoccati?",
+  ])},
+  {id:"mag_sagom2", area:"MAGAZZINO", sub:"Ex Sagom 2", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+    "I materiali pronti per la svendita sono imballati correttamente?",
+  ])},
+  {id:"piaz_log", area:"PIAZZALE LOGISTICA", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.CAD,
+    "I materiali sono posizionati in maniera tale da non intralciare la viabilità e la sicurezza?",
+    "I bancali, le casse di plastica e i cassoni di metallo sono depositati in modo ordinato e pratico per il prelievo?",
+  ])},
+  {id:"cam_frigo", area:"CAMERA FRIGO", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.CAD,
+    "I materiali resi sono posizionati in modo tale da essere accessibili per ricontrolli e gestione?",
+    "I materiali stoccati in frigo hanno necessità di una gestione a temperatura controllata?",
+  ])},
+  {id:"cam_calda", area:"CAMERA CALDA", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+    "La capacità massima della stanza, sia sul piano verticale che volumetrico, viene rispettata.",
+  ])},
+  {id:"piaz_rot", area:"PIAZZALE ROTTAMAZIONE", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    T.CAD,
+    "Le materie prime prossime all’utilizzo sono stoccate nelle debite aree?",
+    "Le materie prime che devono essere protette dagli agenti atmosferici sono stoccate all’interno dei container dedicati?",
+  ])},
+  {id:"dos_botti", area:"DOSATURA BOTTI", sub:"Ex Officina", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+  ])},
+  {id:"dos_man", area:"DOSATURA MANUALE", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+    T.PIST,
+    T.ETIC,
+  ])},
+  {id:"dos_auto", area:"DOSATURA AUTOMATICA", sub:"Color Service", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+    T.PIST,
+    T.ETIC,
+  ])},
+  {id:"dos_pol", area:"DOSATURA POLIMERI", sub:"Taglio Gomma", q:num([
+    T.ORD,
+    T.PUL,
+    T.QR,
+    T.RIM,
+    T.CAD,
+    T.PIST,
+    T.ETIC,
+  ])},
+  {id:"prod_gk250b", area:"PRODUZIONE", sub:"GK250B", q:num([
+    T.ORD,
+    T.PUL,
+  ]), subs:prodSubs(true)},
+  {id:"prod_gk135", area:"PRODUZIONE", sub:"GK135 (Ozo)", q:num([
+    T.ORD,
+    T.PUL,
+  ]), subs:prodSubs(false)},
+  {id:"prod_ngk3", area:"PRODUZIONE", sub:"NGK3", q:num([
+    T.ORD,
+    T.PUL,
+  ]), subs:prodSubs(true)},
+  {id:"prod_gk250n", area:"PRODUZIONE", sub:"GK250N", q:num([
+    T.ORD,
+    T.PUL,
+  ]), subs:prodSubs(true)},
+  {id:"sped", area:"AREA SPEDIZIONE MESCOLE", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    "I bancali pronti per essere spediti sono integri?",
+    "L’imballo delle mescole in partenza è integro e le etichette sono presenti e correttamente posizionate?",
+  ])},
+  {id:"nc", area:"AREA MESCOLE NON CONFORMI", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    "I bancali presenti nell’area appartengono tutti a mescole identificate come non conformi?",
+    "Le mescole non conformi nell’area sono state opportunamente segnalate agli uffici di competenza?",
+  ])},
+  {id:"lab_cq", area:"LABORATORIO CONTROLLO QUALITÀ", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    T.STR,
+    T.DPI,
+    "Il piano di controllo previsto per le mescole in produzione viene rispettato?",
+    "Le mescole non conformi o in attesa di benestare vengono identificate opportunamente con bollini rossi o blu?",
+    "La presenza di una mescola non conforme o in attesa di benestare viene tempestivamente caricata attraverso l’interfaccia EverHub per notificarla agli uffici di competenza?",
+  ])},
+  {id:"lab_rs", area:"LABORATORI RICERCA E SVILUPPO", sub:"", q:num([
+    T.ORD,
+    T.PUL,
+    T.STR,
+    T.DPI,
+  ])},
 ];
 
 const VIG_SECTIONS = [
@@ -573,7 +703,7 @@ const COMPANIES = {
     xlsTitle:"AUDIT INTERNO - Standard TOUR",
     xlsSub:"MACRO - AREE MAGAZZINO MP - DOSATURA - PRODUZIONE - LABORATORIO",
     xlsMeta:"M 8.2-04 | Rev. 05 | 04/05/2026",
-    filePrefix:"Audit_TOUR_Ever", badge:"EV" },
+    filePrefix:"Audit_TOUR_Ever", badge:"EV", ver:"v2" },
   vig: { id:"vig", name:"VIG", sections:VIG_SECTIONS,
     sub:"Standard TOUR · Aree VIG",
     sheet:"Checklist VIG",
@@ -606,7 +736,8 @@ const STATUS_OPTS = ["", "Aperto", "In corso", "Chiuso"];
 /* ════════ STATE + STORAGE ════════ */
 let STATE = { meta:{data:"", valutatore:""}, resp:{}, ans:{} };
 let storageOK = true;
-function skey(){ return "audit_tour_"+(CO?CO.id:"none")+"_v1"; }
+function skeyOf(id){ const c=COMPANIES[id]; return "audit_tour_"+id+"_"+((c&&c.ver)||"v1"); }
+function skey(){ return skeyOf(CO?CO.id:"none"); }
 function load(){
   STATE = { meta:{data:"", valutatore:""}, resp:{}, ans:{} };
   try{ const raw = localStorage.getItem(skey()); if(raw) STATE = JSON.parse(raw); }
@@ -629,20 +760,12 @@ function save(){
 function qkey(sec, n){ return sec+"#"+n; }
 
 /* ════════ RENDER ════════ */
-function build(){
-  const root = document.getElementById('sections');
-  root.innerHTML = '';
-  SECTIONS.forEach((sec, si)=>{
-    const el = document.createElement('div');
-    el.className = 'sec'; el.id = 'sec_'+sec.id;
-    const subHtml = sec.sub ? `<span class="s">${sec.sub}</span>` : '';
-    let qsHtml = '';
-    sec.q.forEach(([n,t])=>{
-      const k = qkey(sec.id,n);
-      const a = STATE.ans[k] || {};
-      const sel = a.answer||'';
-      const detOpen = (a.note||a.intervento||a.data||a.status||(a.photos&&a.photos.length)) ? ' det-open':'';
-      qsHtml += `
+function qHtml(uid, n, t){
+  const k = qkey(uid,n);
+  const a = STATE.ans[k] || {};
+  const sel = a.answer||'';
+  const detOpen = (a.note||a.intervento||a.data||a.status||(a.photos&&a.photos.length)) ? ' det-open':'';
+  return `
       <div class="q${detOpen}" id="q_${k}" data-answered="${sel}">
         <div class="q-top"><div class="q-num">${n}</div><div class="q-txt">${t}</div></div>
         <div class="ans" data-k="${k}">
@@ -665,7 +788,27 @@ function build(){
             <select data-k="${k}" data-f="status">${STATUS_OPTS.map(o=>`<option value="${o}" ${a.status===o?'selected':''}>${o||'—'}</option>`).join('')}</select></div>
         </div>
       </div>`;
-    });
+}
+function build(){
+  const root = document.getElementById('sections');
+  root.innerHTML = '';
+  SECTIONS.forEach((sec, si)=>{
+    const el = document.createElement('div');
+    el.className = 'sec'; el.id = 'sec_'+sec.id;
+    const subHtml = sec.sub ? `<span class="s">${sec.sub}</span>` : '';
+    const qsHtml = (sec.q||[]).map(([n,t])=>qHtml(sec.id,n,t)).join('');
+    const subsHtml = (sec.subs||[]).map(sb=>{
+      const uid = sec.id+'.'+sb.id;
+      return `
+      <div class="sub" id="sub_${uid}">
+        <div class="sub-head" data-sub="${uid}">
+          <div class="nm">${sb.name}</div>
+          <div class="sec-stat" id="ss_${uid}"></div>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+        <div class="sub-body">${sb.q.map(([n,t])=>qHtml(uid,n,t)).join('')}</div>
+      </div>`;
+    }).join('');
     const respHtml = `
       <div class="resp">
         <label>Responsabile presente</label>
@@ -678,7 +821,7 @@ function build(){
         <div class="sec-stat" id="ss_${sec.id}"></div>
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
       </div>
-      <div class="sec-body">${respHtml}${qsHtml}</div>`;
+      <div class="sec-body">${respHtml}${qsHtml}${subsHtml}</div>`;
     root.appendChild(el);
   });
 }
@@ -783,6 +926,8 @@ function wireGlobal(){
   document.getElementById('metaValutatore').addEventListener('input',e=>{STATE.meta.valutatore=e.target.value;save();});
 
   document.getElementById('sections').addEventListener('click', e=>{
+    const sh = e.target.closest('.sub-head');
+    if(sh){ document.getElementById('sub_'+sh.dataset.sub).classList.toggle('open'); return; }
     const head = e.target.closest('.sec-head');
     if(head){ document.getElementById('sec_'+head.dataset.sec).classList.toggle('open'); return; }
     const ansBtn = e.target.closest('.ans button');
@@ -867,8 +1012,8 @@ function refreshDrafts(){
     if(!el) return;
     let n=0,tot=0;
     try{
-      const raw=localStorage.getItem("audit_tour_"+id+"_v1");
-      tot=COMPANIES[id].sections.reduce((a,sx)=>a+sx.q.length,0);
+      const raw=localStorage.getItem(skeyOf(id));
+      tot=totalQ(COMPANIES[id].sections);
       if(raw){ const st=JSON.parse(raw); n=Object.values(st.ans||{}).filter(a=>a&&a.answer).length; }
     }catch(e){}
     if(n>0){ el.textContent='Bozza in corso · '+n+'/'+tot+' compilate'; el.classList.add('show'); }
@@ -882,7 +1027,7 @@ function openPicker(){
 function selectCompany(id){
   CO = COMPANIES[id];
   SECTIONS = CO.sections;
-  TOTAL_Q = SECTIONS.reduce((a,sx)=>a+sx.q.length,0);
+  TOTAL_Q = totalQ(SECTIONS);
   load();
   if(!STATE.meta.data) STATE.meta.data=today();
   // header
@@ -899,18 +1044,34 @@ function selectCompany(id){
 }
 
 /* ════════ STATS ════════ */
-function computeSec(sec){
+// Un'area può avere domande proprie (q) e sotto-aree (subs): ognuna è un'"unità" valutata a parte,
+// ma tutte contano allo stesso modo nel totale generale.
+function unitsOf(sec){
+  const u=[];
+  if(sec.q && sec.q.length) u.push({id:sec.id, area:sec.area, sub:sec.sub, label:sec.subs?'Generale':'', q:sec.q});
+  (sec.subs||[]).forEach(sb=>u.push({id:sec.id+'.'+sb.id, area:sec.area, sub:sec.sub, label:sb.name, q:sb.q}));
+  return u;
+}
+function allUnits(){ return SECTIONS.flatMap(unitsOf); }
+function unitName(u){ return u.area + (u.sub?' - '+u.sub:'') + (u.label?' - '+u.label:''); }
+function totalQ(sections){ return sections.reduce((a,sx)=>a+unitsOf(sx).reduce((b,u)=>b+u.q.length,0),0); }
+function computeUnit(u){
   let si=0,no=0,na=0,blank=0;
-  sec.q.forEach(([n])=>{
-    const a=(STATE.ans[qkey(sec.id,n)]||{}).answer;
+  u.q.forEach(([n])=>{
+    const a=(STATE.ans[qkey(u.id,n)]||{}).answer;
     if(a==='SI')si++; else if(a==='NO')no++; else if(a==='N.A.')na++; else blank++;
   });
   const tot=si+no;
   const pct = tot>0 ? si/tot : null;
-  return {si,no,na,blank,tot,pct,count:sec.q.length};
+  return {si,no,na,blank,tot,pct,count:u.q.length};
+}
+function sumStats(list){
+  const r={si:0,no:0,na:0,count:0};
+  list.forEach(s=>{ r.si+=s.si; r.no+=s.no; r.na+=s.na; r.count+=s.count; });
+  return r;
 }
 function answeredCount(){
-  let c=0; SECTIONS.forEach(s=>s.q.forEach(([n])=>{ if((STATE.ans[qkey(s.id,n)]||{}).answer) c++; })); return c;
+  let c=0; allUnits().forEach(u=>u.q.forEach(([n])=>{ if((STATE.ans[qkey(u.id,n)]||{}).answer) c++; })); return c;
 }
 function judge(pct){
   if(pct===null) return ['—','var(--muted)'];
@@ -925,13 +1086,16 @@ function refreshStats(){
   document.getElementById('progTxt').textContent=ans+'/'+TOTAL_Q;
   document.getElementById('progBar').style.width=(TOTAL_Q? ans/TOTAL_Q*100:0)+'%';
   document.getElementById('btnXls').disabled = ans===0;
+  const setStat=(id,s)=>{
+    const elS=document.getElementById('ss_'+id);
+    if(!elS) return;
+    if(s.si+s.no+s.na===0){ elS.innerHTML=`<span style="color:var(--muted)">0/${s.count}</span>`; }
+    else { elS.innerHTML=`<b>${s.si}</b>·${s.no}·${s.na}<br><span style="color:var(--muted)">${s.si+s.no+s.na}/${s.count}</span>`; }
+  };
   SECTIONS.forEach(sec=>{
-    const s=computeSec(sec);
-    const elS=document.getElementById('ss_'+sec.id);
-    if(elS){
-      if(s.si+s.no+s.na===0){ elS.innerHTML=`<span style="color:var(--muted)">0/${s.count}</span>`; }
-      else { elS.innerHTML=`<b>${s.si}</b>·${s.no}·${s.na}<br><span style="color:var(--muted)">${s.si+s.no+s.na}/${s.count}</span>`; }
-    }
+    const units=unitsOf(sec).map(u=>({u,s:computeUnit(u)}));
+    setStat(sec.id, sumStats(units.map(x=>x.s)));
+    units.filter(x=>x.u.id!==sec.id).forEach(x=>setStat(x.u.id, x.s));
   });
 }
 
@@ -939,11 +1103,11 @@ function openStats(){
   const body=document.getElementById('statBody');
   let totSi=0,totNo=0,totNa=0;
   const rows=[];
-  SECTIONS.forEach((sec,i)=>{
-    const s=computeSec(sec); totSi+=s.si; totNo+=s.no; totNa+=s.na;
+  allUnits().forEach(u=>{
+    const s=computeUnit(u); totSi+=s.si; totNo+=s.no; totNa+=s.na;
     const [j,c]=judge(s.pct);
     const pcTxt = s.pct===null?'—':Math.round(s.pct*100)+'%';
-    const name = sec.area + (sec.sub?(' · '+sec.sub):'');
+    const name = unitName(u).split(' - ').join(' · ');
     rows.push(`
       <div class="srow">
         <div class="mini"><i style="width:${s.pct===null?0:s.pct*100}%;background:${pctColor(s.pct)}"></i></div>
@@ -1000,7 +1164,8 @@ function toast(msg, err){
 const HEX = {
   title:'FF1F3864', area:'FF2E75B6', fg:'FFFFFFFF', hdr:'FF41719C',
   alt:'FFEEF4FB', white:'FFFFFFFF', si:'FFC6EFCE', no:'FFFFC7CE',
-  sumhdr:'FF1F3864', sumrow:'FFE2EFDA', siTxt:'FF1F6B3A', noTxt:'FF9C1B16'
+  sumhdr:'FF1F3864', sumrow:'FFE2EFDA', siTxt:'FF1F6B3A', noTxt:'FF9C1B16',
+  sub:'FFD6E4F2', subTxt:'FF1F3864'
 };
 function thin(){ const s={style:'thin',color:{argb:'FFBFBFBF'}}; return {top:s,left:s,bottom:s,right:s}; }
 function ansFill(v){
@@ -1060,10 +1225,17 @@ async function exportExcel(){
       c.font=F({italic:true,color:{argb:HEX.fg},size:9}); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:HEX.area}};
       c.alignment={horizontal:'left',vertical:'middle'};
       setRow(r,22); r++;
+      for(const u of unitsOf(sec)){
+      if(u.id!==sec.id){ // sotto-area: riga di intestazione
+        ws.mergeCells(`A${r}:H${r}`);
+        c=ws.getCell(`A${r}`); c.value='    '+u.label; c.font=F({bold:true,color:{argb:HEX.subTxt},size:10});
+        c.fill={type:'pattern',pattern:'solid',fgColor:{argb:HEX.sub}}; c.alignment={horizontal:'left',vertical:'middle'}; c.border=thin();
+        setRow(r,20); r++;
+      }
       const start=r;
-      for(let i=0;i<sec.q.length;i++){
-        const [n,t]=sec.q[i];
-        const a=STATE.ans[qkey(sec.id,n)]||{};
+      for(let i=0;i<u.q.length;i++){
+        const [n,t]=u.q[i];
+        const a=STATE.ans[qkey(u.id,n)]||{};
         const photos=(a.photos||[]);
         const nPh=photos.length;
         const va = nPh? 'top' : 'middle';
@@ -1117,7 +1289,8 @@ async function exportExcel(){
         setRow(r, rowH);
         r++;
       }
-      ranges[sec.id]={name:nm,start,end:r-1};
+      ranges[u.id]={name:unitName(u),start,end:r-1,unit:u};
+      }
       setRow(r,6); r++; // spacer
     }
 
@@ -1183,10 +1356,7 @@ async function exportExcel(){
     console.error(err); toast('Errore nella generazione: '+err.message,true);
   }
 }
-function secStatByRange(rg){
-  const sec=SECTIONS.find(s=> (s.area+(s.sub?(' - '+s.sub):''))===rg.name);
-  return computeSec(sec);
-}
+function secStatByRange(rg){ return computeUnit(rg.unit); }
 function fmtDate(d){ if(!d) return ''; const p=d.split('-'); return p.length===3? `${p[2]}/${p[1]}/${p[0]}` : d; }
 function today(){ const d=new Date(); return d.toISOString().slice(0,10); }
 
